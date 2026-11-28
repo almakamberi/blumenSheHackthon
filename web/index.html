@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>b.lumen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Palette lives here. Change these values to restyle everything. */
+:root{
+  --ink:#2E1A47; --primary:#6B4BA8; --soft:#B9A3E3; --gold:#F2B84B;
+  --bg:#F6F1FB; --surface:#fff; --muted:#5E4F78; --line:#D9CFEA; --alert:#C8352D;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Public Sans",system-ui,sans-serif;font-size:18px;line-height:1.4}
+#app{max-width:460px;margin:0 auto;min-height:100vh;padding:20px 20px 96px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:26px;margin:8px 0 0}
+h2{font-size:22px;margin:0}
+p{margin:0}
+.muted{color:var(--muted)}
+.brand{font-weight:800;font-size:22px;color:var(--primary)}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:52px;padding:12px 18px;font-weight:600;color:var(--ink);background:var(--surface);border:1.5px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+button.alert{background:var(--alert);color:#fff;border-color:var(--alert);min-height:150px;border-radius:999px;width:200px;height:200px;align-self:center;font-size:26px;font-weight:800;box-shadow:0 8px 24px rgba(200,53,45,.3)}
+button.wide{width:100%}
+button.big{min-height:72px;font-size:22px}
+button.alertbtn{background:var(--alert);color:#fff;border-color:var(--alert)}
+button[disabled]{opacity:.6;cursor:default}
+input{font:inherit;width:100%;min-height:52px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tiles button{min-height:84px;font-size:15px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.err{color:var(--alert);font-weight:600}
+.err::before{content:"Problem: ";}
+.ok{color:var(--primary);font-weight:600}
+.timer{font-size:120px;font-weight:800;text-align:center;line-height:1}
+.pin{display:flex;gap:10px;justify-content:center}
+.pin input{width:60px;text-align:center;font-size:26px;padding:0}
+.alertscreen{background:var(--alert);color:#fff;margin:-20px -20px 0;padding:24px 20px;border-radius:0 0 24px 24px;display:flex;flex-direction:column;gap:12px}
+.alertscreen .muted{color:#fff}
+.lightwave{position:fixed;inset:0;background:var(--ink);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:20px;padding:24px;text-align:center;animation:pulse 1.2s infinite alternate;z-index:5}
+.lightwave h1{font-size:34px}
+@keyframes pulse{from{background:var(--ink)}to{background:#5a3a96}}
+@media (prefers-reduced-motion:reduce){.lightwave{animation:none}}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1.5px solid var(--line);display:flex;justify-content:center;gap:8px;padding:8px}
+nav button{flex:1;max-width:150px;min-height:48px;border:0;background:none}
+nav button[aria-current=true]{color:var(--primary);text-decoration:underline;text-underline-offset:6px}
+.list{margin:0;padding-left:20px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const S = {
+  en: {
+    appName:"b.lumen", signIn:"Sign in", register:"Create account", name:"Your name", email:"Email", password:"Password",
+    pin:"4-digit safety PIN", pinHint:"You use this PIN to cancel an alert.", have:"I already have an account", need:"I need an account",
+    sendAlert:"Send alert", home:"Home", helper:"Helper", mentors:"Next mentor session", noSession:"No session booked yet.",
+    walk:"Walk me home", fake:"Fake call", circles:"Circles", soon:"Coming soon",
+    helperToggle:"Be a helper near me", helperOn:"You are a helper. Your location is shared only while an alert is active.",
+    helperOff:"You are not a helper.", locWho:"Only people you choose as helpers, and only during an alert, can see where you are.",
+    sendingIn:"Sending in", sendNow:"Send now", cancelPin:"Cancel with PIN", enterPin:"Enter your PIN to cancel",
+    wrongPin:"That PIN is not right.", out:"Your alert is out", reached:"phones reached", onWay:"on the way",
+    call112:"Call 112", safe:"I'm safe, end alert", needHelp:"A woman nearby needs help", coming:"I'm coming", cant:"I can't right now",
+    waiting:"Waiting for an alert near you.", checking:"Checking every few seconds.", thanks:"Thank you. She can see you are coming.",
+    wave:"A woman nearby needs help", willHelp:"I'll help", stopAlarm:"Stop the alarm", signOut:"Sign out",
+    noLoc:"Allow location to send an alert.", away:"m away", map:"Open map"
+  }
+};
+const T = k => S.en[k] || k;
+const cfg = window.BLUMEN_CONFIG;
+const sb = supabase.createClient(cfg.url, cfg.anonKey);
+const $app = document.getElementById("app");
+const st = { tab:"home", screen:"auth", register:false, err:"", busy:false, helper:false, alertId:null, notified:0, onWay:0,
+             count:7, pin:"", pending:null, mine:null, thanked:false, ended:false };
+let timers = [];
+const clear = () => { timers.forEach(clearInterval); timers = []; };
+
+function el(tag, props = {}, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(props)){
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  kids.flat().forEach(c => e.append(c?.nodeType ? c : document.createTextNode(c ?? "")));
+  return e;
+}
+const btn = (label, cls, fn, extra={}) => el("button", { class:cls, onclick:fn, ...extra }, label);
+const render = v => { $app.replaceChildren(...(Array.isArray(v) ? v : [v])); };
+const setErr = e => { st.err = e ? (e.message || String(e)) : ""; };
+
+function getPos(){
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error(T("noLoc")));
+    navigator.geolocation.getCurrentPosition(p => res(p.coords), () => rej(new Error(T("noLoc"))), { enableHighAccuracy:true, timeout:10000 });
+  });
+}
+function dist(a,b,c,d){ const R=6371000,r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2; return Math.round(2*R*Math.asin(Math.sqrt(h))); }
+
+async function rpc(name, args){ const { data, error } = await sb.rpc(name, args || {}); if (error) throw error; return data; }
+
+/* ---------- Auth ---------- */
+function authView(){
+  const f = { name:el("input",{id:"n",autocomplete:"name"}), email:el("input",{id:"e",type:"email",autocomplete:"email"}),
+              pw:el("input",{id:"p",type:"password",autocomplete:st.register?"new-password":"current-password"}),
+              pin:el("input",{id:"c",inputmode:"numeric",maxlength:"4",autocomplete:"off"}) };
+  const go = async () => {
+    st.busy = true; setErr(); show();
+    try {
+      if (st.register){
+        if (!/^\d{4}$/.test(f.pin.value)) throw new Error(T("pinHint"));
+        const { data, error } = await sb.auth.signUp({ email:f.email.value.trim(), password:f.pw.value, options:{ data:{ name:f.name.value.trim() } } });
+        if (error) throw error;
+        if (!data.session) throw new Error("Check your email to confirm, then sign in.");
+        await rpc("set_pin", { p_pin:f.pin.value });
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email:f.email.value.trim(), password:f.pw.value });
+        if (error) throw error;
+      }
+      await afterAuth();
+    } catch(e){ setErr(e); }
+    st.busy = false; show();
+  };
+  return [
+    el("div",{class:"brand"}, T("appName")),
+    el("h1",{}, st.register ? T("register") : T("signIn")),
+    st.register && el("label",{}, T("name"), f.name),
+    el("label",{}, T("email"), f.email),
+    el("label",{}, T("password"), f.pw),
+    st.register && el("label",{}, T("pin"), f.pin, el("span",{class:"muted"}, T("pinHint"))),
+    st.err && el("p",{class:"err",role:"alert"}, st.err),
+    btn(st.register ? T("register") : T("signIn"), "primary wide big", go, { disabled:st.busy }),
+    btn(st.register ? T("have") : T("need"), "wide", () => { st.register = !st.register; st.err=""; show(); })
+  ];
+}
+async function afterAuth(){ st.screen = "home"; st.tab = "home"; const { data } = await sb.from("profiles").select("helper_opt_in").maybeSingle(); st.helper = !!data?.helper_opt_in; }
+
+/* ---------- Home ---------- */
+function homeView(){
+  return [
+    el("div",{class:"brand"}, T("appName")),
+    el("button",{class:"alert",onclick:startCountdown,"aria-label":T("sendAlert")}, T("sendAlert")),
+    el("p",{class:"muted",style:"text-align:center"}, T("locWho")),
+    el("div",{class:"card"}, el("h2",{}, T("mentors")), el("p",{class:"muted"}, T("noSession"))),
+    el("div",{class:"tiles"}, [T("walk"),T("fake"),T("circles")].map(x => btn(x,"",() => { st.err = x + ": " + T("soon"); show(); }))),
+    st.err && el("p",{class:"muted",role:"status"}, st.err),
+    btn(T("signOut"),"wide", async () => { await sb.auth.signOut(); st.screen="auth"; clear(); show(); })
+  ];
+}
+
+/* ---------- Countdown ---------- */
+function startCountdown(){
+  st.screen = "countdown"; st.count = 7; st.err = ""; clear();
+  timers.push(setInterval(() => { st.count--; if (st.count <= 0){ clear(); return send(); } show(); }, 1000));
+  show();
+}
+function countdownView(){
+  const boxes = [0,1,2,3].map(i => el("input",{inputmode:"numeric",maxlength:"1","aria-label":"PIN digit "+(i+1),
+    oninput:e => { if (e.target.value && boxes[i+1]) boxes[i+1].focus(); } }));
+  const cancel = async () => {
+    const pin = boxes.map(b => b.value).join("");
+    try { const ok = await rpc("verify_pin", { p_pin:pin }); if (ok === true){ clear(); st.screen="home"; st.err=""; } else st.err = T("wrongPin"); }
+    catch(e){ setErr(e); }
+    show();
+  };
+  return [
+    el("div",{class:"alertscreen"}, el("p",{}, T("sendingIn")), el("div",{class:"timer","aria-live":"polite"}, String(st.count))),
+    btn(T("sendNow"),"alertbtn wide big", () => { clear(); send(); }),
+    el("p",{class:"muted"}, T("enterPin")),
+    el("div",{class:"pin"}, boxes),
+    st.err && el("p",{class:"err",role:"alert"}, st.err),
+    btn(T("cancelPin"),"wide big", cancel)
+  ];
+}
+
+/* ---------- Send / Sent ---------- */
+async function send(){
+  try {
+    const c = await getPos();
+    const { data, error } = await sb.functions.invoke("send-alert", { body:{ lat:c.latitude, lng:c.longitude } });
+    if (error) throw error;
+    st.alertId = data.id; st.notified = data.phones_notified ?? data.phones_reached ?? 0; st.onWay = 0; st.screen = "sent"; st.err = "";
+    timers.push(setInterval(poll, 3000)); show();
+  } catch(e){ setErr(e); st.screen = "home"; show(); }
+}
+async function poll(){
+  try { const r = await rpc("alert_status", { p_alert:st.alertId }); const x = r?.[0]; if (x){ st.notified = x.notified_count; st.onWay = Number(x.on_the_way); if (document.activeElement?.tagName !== "INPUT") show(); } } catch(_){}
+}
+function sentView(){
+  return [
+    el("div",{class:"alertscreen"}, el("h1",{}, T("out")),
+      el("p",{role:"status","aria-live":"polite"}, `${st.notified} ${T("reached")}, ${st.onWay} ${T("onWay")}`)),
+    el("a",{href:"tel:112",style:"text-decoration:none"}, btn(T("call112"),"alertbtn wide big",()=>{})),
+    btn(T("safe"),"wide big", async () => { try { await rpc("end_alert", { p_alert:st.alertId }); } catch(e){ setErr(e); } clear(); st.screen="home"; show(); })
+  ];
+}
+
+/* ---------- Helper tab ---------- */
+function helperView(){
+  const toggle = async () => {
+    try {
+      await rpc("set_helper", { p_on:!st.helper }); st.helper = !st.helper;
+      if (st.helper){ const c = await getPos(); await rpc("ping_location", { p_lat:c.latitude, p_lng:c.longitude, p_token:null }); }
+    } catch(e){ setErr(e); }
+    startHelperPolling(); show();
+  };
+  const out = [
+    el("div",{class:"brand"}, T("appName")),
+    el("h1",{}, T("helper")),
+    el("div",{class:"card"},
+      el("p",{}, st.helper ? T("helperOn") : T("helperOff")),
+      btn(T("helperToggle") + ": " + (st.helper ? "On" : "Off"), "primary wide", toggle, { "aria-pressed":String(st.helper) })),
+    st.err && el("p",{class:"err",role:"alert"}, st.err)
+  ];
+  if (st.pending) out.push(...pendingCard());
+  else if (st.helper) out.push(el("p",{class:"muted",role:"status"}, T("waiting") + " " + T("checking")));
+  if (st.thanked) out.push(el("p",{class:"ok",role:"status"}, T("thanks")));
+  return out;
+}
+function pendingCard(){
+  const p = st.pending;
+  return [el("div",{class:"card"},
+    el("h2",{}, T("needHelp")),
+    st.mine ? el("p",{}, `${dist(st.mine.latitude, st.mine.longitude, p.lat, p.lng)} ${T("away")}`) : null,
+    el("a",{href:`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=17/${p.lat}/${p.lng}`,target:"_blank",rel:"noopener"}, T("map")),
+    btn(T("coming"),"primary wide big", () => answer(true)),
+    btn(T("cant"),"wide", () => answer(false)))];
+}
+async function answer(coming){
+  const id = st.pending.alert_id; st.pending = null; st.lightwave = false;
+  try { await rpc("respond_to_alert", { p_alert:id, p_status:coming ? "coming" : "cannot" }); st.thanked = coming; } catch(e){ setErr(e); }
+  show();
+}
+function startHelperPolling(){
+  clear();
+  if (!st.helper || st.screen === "auth") return;
+  const tick = async () => {
+    try {
+      st.mine = await getPos().catch(() => st.mine);
+      if (st.mine) rpc("ping_location", { p_lat:st.mine.latitude, p_lng:st.mine.longitude, p_token:null }).catch(()=>{});
+      const r = await rpc("my_pending_alert"); const next = r?.[0] || null;
+      if (next && !st.pending){ st.pending = next; st.lightwave = true; st.thanked = false; show(); }
+      else if (!next && st.pending){ st.pending = null; st.lightwave = false; show(); }
+    } catch(_){}
+  };
+  tick(); timers.push(setInterval(tick, 4000));
+}
+function waveView(){
+  return el("div",{class:"lightwave",role:"alertdialog","aria-label":T("wave")},
+    el("h1",{}, T("wave")),
+    btn(T("willHelp"),"primary wide big", () => answer(true)),
+    btn(T("stopAlarm"),"wide", () => { st.lightwave = false; show(); }));
+}
+
+/* ---------- Shell ---------- */
+function show(){
+  let v;
+  if (st.screen === "auth") v = authView();
+  else if (st.screen === "countdown") v = countdownView();
+  else if (st.screen === "sent") v = sentView();
+  else v = st.tab === "helper" ? helperView() : homeView();
+  v = v.filter(Boolean);
+  if (st.lightwave && st.pending) v.push(waveView());
+  if (st.screen === "home"){
+    v.push(el("nav",{"aria-label":"Main"},
+      btn(T("home"),"",() => { st.tab="home"; st.err=""; show(); },{ "aria-current":String(st.tab==="home") }),
+      btn(T("helper"),"",() => { st.tab="helper"; st.err=""; startHelperPolling(); show(); },{ "aria-current":String(st.tab==="helper") })));
+  }
+  render(v);
+}
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session) await afterAuth();
+  show();
+})();
+</script>
+</body>
+</html>

@@ -20,3 +20,7 @@ The app also has mentor sessions, Walk me home, a fake call and circles.
 
 ## Status
 Supabase backend, admin page and Android screens written, not yet built or tested on devices. Palette: violet and gold. Logo still to redraw.
+
+## Web version
+
+`web/index.html` is a browser version of the five screens (sign in, home, countdown, sent, helper) that uses the same Supabase project. Open it from any static host or with `python3 -m http.server` in the `web` folder. The browser has no push, so a helper's page checks for alerts every few seconds. Apply `supabase/migrations/20261128000003_my_pending_alert.sql` first (already applied to the live project).
