@@ -8,7 +8,7 @@ Core idea: a woman in danger sends a discreet alert. Nearby opted-in helper phon
 - Backend: Laravel with Sanctum, PostgreSQL, Docker
 - Admin dashboard: Filament
 - Push: Firebase Cloud Messaging
-- Mobile: Android first (iPhone is not in v1)
+- Mobile: native Android (Kotlin), iPhone is not in v1
 - Nearby alerts: Android Nearby Connections / Bluetooth LE (Bridgefy mesh SDK as an option)
 
 ## Hard technical limits (do not design around things that cannot be done)
@@ -29,7 +29,12 @@ Core idea: a woman in danger sends a discreet alert. Nearby opted-in helper phon
 5. Light wave: full-screen alert for a helper, "I'll help", "Stop the alarm".
 
 ## Look and feel
-Clean, trustworthy, discreet and ordinary (the app should not look like a panic app on a shared screen). Palette and logo are NOT final: the user rejected the first logos and is choosing from 8 palettes. Use CSS variables / design tokens so the palette can be swapped in one place. Placeholder tokens: navy #0F2A4A, teal #0E9F9A, alert red #C8352D, muted #5B6B7F, line #D8E0EA, background #F3F6FA. Font: Public Sans.
+Clean, trustworthy, discreet and ordinary (the app should not look like a panic app on a shared screen). Palette chosen: violet and gold. The logo (flower plus light) still needs a redraw. Keep all colours as design tokens in one place.
+Tokens: ink #2E1A47, primary #6B4BA8, soft #B9A3E3, gold #F2B84B, background #F6F1FB, alert red #C8352D (alert flow only). Font: Public Sans.
+
+## Decisions
+- Demo scope: alert by push (Firebase) between two real phones. Bluetooth/Nearby relay comes after, only if time allows.
+- Backend code lives in backend/overlay and is copied onto a fresh Laravel project by backend/setup.sh (the workspace here has no network to run composer).
 
 ## UX and UI rules to follow when writing code
 Sources: Nielsen Norman Group heuristics, WCAG 2.2, Smashing Magazine "Designing for stress and emergency", Cornell trauma-informed computing.
@@ -37,7 +42,7 @@ Sources: Nielsen Norman Group heuristics, WCAG 2.2, Smashing Magazine "Designing
 Under stress, users get tunnel vision, read less and have poorer fine motor control. So:
 - One primary action per screen, biggest and most visible.
 - Highest-priority action first in the order of buttons.
-- Few words, plain language (Albanian first, English second). "Send alert", "I'm safe", "Call 112".
+- Few words, plain language. English only for now; keep all strings in resource files so Albanian can be added later. "Send alert", "I'm safe", "Call 112".
 - Fewest possible taps to send an alert.
 - Always show system status (e.g. "14 phones reached, 2 on the way").
 - Always give a way out: countdown plus Cancel with PIN prevents accidental alerts.
