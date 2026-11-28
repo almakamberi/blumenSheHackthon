@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>b.lumen admin</title>
+<style>
+  :root { --ink:#2E1A47; --primary:#6B4BA8; --soft:#B9A3E3; --gold:#F2B84B; --bg:#F6F1FB; --line:#D9CFEA; --muted:#5E4F78; --red:#C8352D; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Public Sans", system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:20px; margin:0; font-weight:600; }
+  header .dot { color:var(--gold); }
+  header .spacer { flex:1; }
+  main { max-width:1100px; margin:0 auto; padding:24px; }
+  .hidden { display:none !important; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 20px; }
+  .login { max-width:360px; margin:80px auto; display:grid; gap:12px; }
+  label { font-size:14px; color:var(--muted); display:grid; gap:4px; }
+  input { font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; }
+  input:focus-visible, button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:0; background:var(--primary); color:#fff; cursor:pointer; min-height:44px; }
+  button.ghost { background:transparent; color:#fff; border:1px solid var(--soft); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:24px; }
+  .stat b { display:block; font-size:30px; }
+  .stat span { color:var(--muted); font-size:14px; }
+  h2 { font-size:18px; margin:24px 0 8px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { background:#EFE7F8; font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:13px; }
+  .badge.active { background:var(--red); color:#fff; }
+  .badge.ended { background:#E7E0F0; color:var(--ink); }
+  .error { color:var(--red); min-height:1.2em; }
+  .note { color:var(--muted); font-size:13px; }
+  a { color:var(--primary); }
+</style>
+</head>
+<body>
+<header>
+  <h1>b<span class="dot">.</span>lumen admin</h1>
+  <span class="spacer"></span>
+  <span id="who" class="note" style="color:var(--soft)"></span>
+  <button id="signout" class="ghost hidden">Sign out</button>
+</header>
+
+<main>
+  <form id="login" class="card login">
+    <label>Email <input id="email" type="email" autocomplete="username" required></label>
+    <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+    <div id="loginError" class="error" role="alert"></div>
+    <button type="submit">Sign in</button>
+  </form>
+
+  <section id="denied" class="card hidden">
+    <p>This account does not have admin access. Ask the project owner to set <code>is_admin</code> on your profile.</p>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="stats">
+      <div class="card stat"><b id="sActive">-</b><span>Active alerts</span></div>
+      <div class="card stat"><b id="sAlerts">-</b><span>Alerts in total</span></div>
+      <div class="card stat"><b id="sHelpers">-</b><span>Helpers opted in</span></div>
+      <div class="card stat"><b id="sUsers">-</b><span>Registered users</span></div>
+    </div>
+
+    <h2>Alerts</h2>
+    <table>
+      <thead><tr><th>Sent</th><th>Alert</th><th>Status</th><th>Phones notified</th><th>On the way</th><th>Location</th></tr></thead>
+      <tbody id="alerts"></tbody>
+    </table>
+
+    <h2>Helpers and users</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Helper</th><th>Last seen</th><th>Role</th></tr></thead>
+      <tbody id="people"></tbody>
+    </table>
+    <p class="note">Refreshes every 10 seconds. <span id="updated"></span></p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  var cfg = window.BLUMEN_CONFIG;
+  var db = supabase.createClient(cfg.url, cfg.anonKey);
+  var timer = null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function cell(tr, text) { var td = document.createElement("td"); td.textContent = text; tr.appendChild(td); return td; }
+  function fmt(ts) { return ts ? new Date(ts).toLocaleString() : "never"; }
+
+  function show(name) {
+    ["login", "denied", "dashboard"].forEach(function (id) { $(id).classList.toggle("hidden", id !== name); });
+    $("signout").classList.toggle("hidden", name === "login");
+  }
+
+  async function count(table, filter) {
+    var q = db.from(table).select("*", { count: "exact", head: true });
+    if (filter) q = filter(q);
+    var r = await q;
+    return r.count == null ? "-" : r.count;
+  }
+
+  async function refresh() {
+    var alerts = await db.from("alerts")
+      .select("id, pseudonym, status, notified_count, created_at, lat, lng, alert_responses(status)")
+      .order("created_at", { ascending: false }).limit(50);
+    var body = $("alerts");
+    body.replaceChildren();
+    (alerts.data || []).forEach(function (a) {
+      var tr = document.createElement("tr");
+      cell(tr, fmt(a.created_at));
+      cell(tr, a.pseudonym);
+      var s = document.createElement("span");
+      s.className = "badge " + a.status; s.textContent = a.status;
+      cell(tr, "").appendChild(s);
+      cell(tr, String(a.notified_count));
+      cell(tr, String((a.alert_responses || []).filter(function (r) { return r.status === "coming"; }).length));
+      var td = cell(tr, "");
+      var link = document.createElement("a");
+      link.href = "https://www.openstreetmap.org/?mlat=" + a.lat + "&mlon=" + a.lng + "#map=17/" + a.lat + "/" + a.lng;
+      link.target = "_blank"; link.rel = "noopener"; link.textContent = "Open map";
+      td.appendChild(link);
+      body.appendChild(tr);
+    });
+
+    var people = await db.from("profiles")
+      .select("name, helper_opt_in, last_seen_at, is_admin").order("created_at", { ascending: false }).limit(100);
+    var pb = $("people");
+    pb.replaceChildren();
+    (people.data || []).forEach(function (p) {
+      var tr = document.createElement("tr");
+      cell(tr, p.name || "(no name)");
+      cell(tr, p.helper_opt_in ? "Yes" : "No");
+      cell(tr, fmt(p.last_seen_at));
+      cell(tr, p.is_admin ? "Admin" : "User");
+      pb.appendChild(tr);
+    });
+
+    $("sActive").textContent = await count("alerts", function (q) { return q.eq("status", "active"); });
+    $("sAlerts").textContent = await count("alerts");
+    $("sHelpers").textContent = await count("profiles", function (q) { return q.eq("helper_opt_in", true); });
+    $("sUsers").textContent = await count("profiles");
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString() + ".";
+  }
+
+  async function enter(session) {
+    var me = await db.from("profiles").select("name, is_admin").eq("id", session.user.id).maybeSingle();
+    $("who").textContent = session.user.email;
+    if (!me.data || !me.data.is_admin) { show("denied"); return; }
+    show("dashboard");
+    await refresh();
+    clearInterval(timer);
+    timer = setInterval(refresh, 10000);
+  }
+
+  $("login").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    $("loginError").textContent = "";
+    var r = await db.auth.signInWithPassword({ email: $("email").value, password: $("password").value });
+    if (r.error) { $("loginError").textContent = "Email or password is wrong."; return; }
+    enter(r.data.session);
+  });
+
+  $("signout").addEventListener("click", async function () {
+    clearInterval(timer);
+    await db.auth.signOut();
+    $("who").textContent = "";
+    show("login");
+  });
+
+  db.auth.getSession().then(function (r) { if (r.data.session) enter(r.data.session); else show("login"); });
+})();
+</script>
+</body>
+</html>

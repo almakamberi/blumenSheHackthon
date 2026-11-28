@@ -5,9 +5,9 @@ b.lumen ("be enlightened") is a women's safety and mentorship app for Prishtina,
 Core idea: a woman in danger sends a discreet alert. Nearby opted-in helper phones receive it and can respond. The app also offers mentor sessions, "Walk me home", fake call and circles.
 
 ## Stack
-- Backend: Laravel with Sanctum, PostgreSQL, Docker
-- Admin dashboard: Filament
-- Push: Firebase Cloud Messaging
+- Backend: Supabase (Postgres, Auth, edge function `send-alert`), see supabase/
+- Admin dashboard: static web page in admin/ (Supabase JS)
+- Push: Firebase Cloud Messaging, sent from the edge function
 - Mobile: native Android (Kotlin), iPhone is not in v1
 - Nearby alerts: Android Nearby Connections / Bluetooth LE (Bridgefy mesh SDK as an option)
 
@@ -34,7 +34,7 @@ Tokens: ink #2E1A47, primary #6B4BA8, soft #B9A3E3, gold #F2B84B, background #F6
 
 ## Decisions
 - Demo scope: alert by push (Firebase) between two real phones. Bluetooth/Nearby relay comes after, only if time allows.
-- Backend code lives in backend/overlay and is copied onto a fresh Laravel project by backend/setup.sh (the workspace here has no network to run composer).
+- Backend moved from Laravel to Supabase (the earlier Laravel code is in git history).
 
 ## UX and UI rules to follow when writing code
 Sources: Nielsen Norman Group heuristics, WCAG 2.2, Smashing Magazine "Designing for stress and emergency", Cornell trauma-informed computing.

@@ -19,8 +19,10 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1"
-        val apiUrl = (project.findProperty("blumenApiUrl") as String?) ?: "http://10.0.2.2:8000/api/"
-        buildConfigField("String", "API_URL", "\"$apiUrl\"")
+        val supabaseUrl = (project.findProperty("supabaseUrl") as String?) ?: "https://YOUR-PROJECT.supabase.co/"
+        val supabaseKey = (project.findProperty("supabaseAnonKey") as String?) ?: "YOUR_ANON_KEY"
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseKey\"")
     }
 
     buildFeatures {

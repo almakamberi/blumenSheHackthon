@@ -4,14 +4,12 @@ Native Android (Kotlin, Jetpack Compose). Package `com.blumen.app`, minSdk 26.
 
 ## Open and run
 1. Open the `app/` folder in Android Studio. Let it sync (it creates the Gradle wrapper).
-2. Start the backend (see `../backend`). In `gradle.properties` set `blumenApiUrl`:
-   - emulator: `http://10.0.2.2:8000/api/`
-   - real phone on the same Wi-Fi: `http://<your computer's IP>:8000/api/`
+2. Set up Supabase (see `../supabase/README.md`) and put your project URL and anon key in `gradle.properties`.
 3. Run on two phones. On both, allow location and notifications.
 
 ## Push (Firebase)
 Create a Firebase project, add an Android app with id `com.blumen.app`, and put `google-services.json` in `app/app/`.
-Put the service account JSON on the backend and set `FIREBASE_CREDENTIALS` in the backend `.env`.
+Give the service account key to the Supabase function as the `FIREBASE_SERVICE_ACCOUNT` secret (see `../supabase/README.md`).
 Without these the app builds and runs, but helpers will not get the push.
 
 ## Demo flow on two phones

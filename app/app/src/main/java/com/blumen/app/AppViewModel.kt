@@ -19,14 +19,14 @@ enum class Screen { Login, Home, Countdown, Sent, Helper, LightWave }
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val api = Api(app)
 
-    var screen by mutableStateOf(if (api.token == null) Screen.Login else Screen.Home)
+    var screen by mutableStateOf(if (!api.signedIn) Screen.Login else Screen.Home)
         private set
     var busy by mutableStateOf(false)
         private set
     /** Resource id of the message to show, or null. */
     var errorRes by mutableStateOf<Int?>(null)
         private set
-    var helperOptIn by mutableStateOf(false)
+    var helperOptIn by mutableStateOf(api.helperOn)
         private set
 
     var alertId by mutableStateOf<String?>(null)
@@ -55,15 +55,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearError() { errorRes = null }
 
     fun signIn(name: String, email: String, password: String, pin: String, register: Boolean) = launchSafe {
-        val body = JSONObject().put("email", email).put("password", password)
-        if (register) body.put("name", name).put("pin", pin)
-        val res = api.call("POST", if (register) "register" else "login", body)
-        api.token = res.getString("token")
+        if (register) {
+            api.signUp(name, email, password)
+            api.rpc("set_pin", JSONObject().put("p_pin", pin))
+        } else {
+            api.signIn(email, password)
+        }
         screen = Screen.Home
     }
 
     fun setHelper(on: Boolean) = launchSafe {
-        api.call("POST", "helper/opt-in", JSONObject().put("opt_in", on))
+        api.rpc("set_helper", JSONObject().put("p_on", on))
+        api.helperOn = on
         helperOptIn = on
         if (on) pingLocation()
     }
@@ -71,9 +74,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun pingLocation() = viewModelScope.launch {
         val loc = currentLocation(getApplication()) ?: return@launch
         try {
-            val body = JSONObject().put("lat", loc.latitude).put("lng", loc.longitude)
-            api.fcmToken?.let { body.put("fcm_token", it) }
-            api.call("POST", "helper/ping", body)
+            val body = JSONObject().put("p_lat", loc.latitude).put("p_lng", loc.longitude)
+                .put("p_token", api.fcmToken ?: JSONObject.NULL)
+            api.rpc("ping_location", body)
         } catch (_: Exception) {
         }
     }
@@ -84,8 +87,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Returns true if the PIN was right. */
     suspend fun checkPin(pin: String): Boolean = try {
-        api.call("POST", "pin/verify", JSONObject().put("pin", pin)); true
-    } catch (e: ApiException) { false } catch (e: Exception) { false }
+        api.rpc("verify_pin", JSONObject().put("p_pin", pin)).trim() == "true"
+    } catch (e: Exception) { false }
 
     fun sendAlert() = launchSafe {
         val loc = currentLocation(getApplication())
@@ -94,7 +97,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             screen = Screen.Home
             return@launchSafe
         }
-        val res = api.call("POST", "alerts", JSONObject().put("lat", loc.latitude).put("lng", loc.longitude))
+        val res = api.sendAlert(loc.latitude, loc.longitude)
         alertId = res.getString("id")
         notified = res.optInt("phones_notified")
         onTheWay = 0
@@ -106,9 +109,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         while (screen == Screen.Sent) {
             val id = alertId ?: return@launch
             try {
-                val res = api.call("GET", "alerts/$id")
-                notified = res.optInt("phones_notified")
-                onTheWay = res.optInt("on_the_way")
+                val rows = api.rpcRows("alert_status", JSONObject().put("p_alert", id))
+                if (rows.length() > 0) {
+                    notified = rows.getJSONObject(0).optInt("notified_count")
+                    onTheWay = rows.getJSONObject(0).optInt("on_the_way")
+                }
             } catch (_: Exception) {
             }
             delay(3000)
@@ -116,22 +121,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun endAlert() = launchSafe {
-        alertId?.let { api.call("POST", "alerts/$it/end") }
+        alertId?.let { api.rpc("end_alert", JSONObject().put("p_alert", it)) }
         alertId = null
         screen = Screen.Home
     }
 
     /** Called when a push arrives or the user taps the notification. */
     fun onPushAlert(id: String) = launchSafe {
-        if (api.token == null) return@launchSafe
+        if (!api.signedIn) return@launchSafe
         thanked = false
         alertEnded = false
-        val res = try {
-            api.call("GET", "alerts/$id/helper")
-        } catch (e: ApiException) {
-            if (e.code == 410) { alertEnded = true; screen = Screen.Helper }
-            throw e
+        val rows = api.rpcRows("get_helper_alert", JSONObject().put("p_alert", id))
+        if (rows.length() == 0) {
+            // The alert has ended, or it was not sent to this phone.
+            alertEnded = true
+            screen = Screen.Helper
+            return@launchSafe
         }
+        val res = rows.getJSONObject(0)
         helperAlertId = id
         helperLat = res.getDouble("lat")
         helperLng = res.getDouble("lng")
@@ -152,7 +159,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun respond(coming: Boolean) = launchSafe {
         val id = helperAlertId ?: return@launchSafe
-        api.call("POST", "alerts/$id/respond", JSONObject().put("status", if (coming) "coming" else "cannot"))
+        api.rpc("respond_to_alert", JSONObject().put("p_alert", id).put("p_status", if (coming) "coming" else "cannot"))
         if (coming) thanked = true else screen = Screen.Home
     }
 
@@ -163,7 +170,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             block()
         } catch (e: ApiException) {
-            if (!alertEnded) errorRes = R.string.error_generic
+            errorRes = R.string.error_generic
         } catch (e: Exception) {
             errorRes = R.string.error_generic
         } finally {
