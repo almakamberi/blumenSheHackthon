@@ -243,8 +243,7 @@ function startHelperPolling(){
   if (!st.helper || st.screen === "auth") return;
   const tick = async () => {
     try {
-      st.mine = await getPos().catch(() => st.mine);
-      if (st.mine) rpc("ping_location", { p_lat:st.mine.latitude, p_lng:st.mine.longitude, p_token:null }).catch(()=>{});
+      getPos().then(c => { st.mine = c; rpc("ping_location", { p_lat:c.latitude, p_lng:c.longitude, p_token:null }).catch(()=>{}); }).catch(()=>{});
       const r = await rpc("my_pending_alert"); const next = r?.[0] || null;
       if (next && !st.pending){ st.pending = next; st.lightwave = true; st.thanked = false; show(); }
       else if (!next && st.pending){ st.pending = null; st.lightwave = false; show(); }
