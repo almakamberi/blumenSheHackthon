@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">b.lumen</string>
+
+    <string name="login_title">Welcome to b.lumen</string>
+    <string name="name">Name</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="pin_label">4-digit PIN</string>
+    <string name="pin_hint">You will use this PIN to cancel an alert.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="switch_to_register">New here? Create an account</string>
+    <string name="switch_to_login">Already have an account? Sign in</string>
+
+    <string name="home_safety">Feeling unsafe?</string>
+    <string name="send_alert">Send alert</string>
+    <string name="location_note">Your location is shared only while an alert is active, and only with nearby helpers.</string>
+    <string name="next_session">Next mentor session</string>
+    <string name="no_session">No session booked yet</string>
+    <string name="walk_home">Walk me home</string>
+    <string name="fake_call">Fake call</string>
+    <string name="circles">Circles</string>
+    <string name="coming_soon">Coming soon</string>
+    <string name="helper_switch">Help women nearby</string>
+    <string name="helper_note">We use your location only to find alerts near you, and only while this is on. You can turn it off any time.</string>
+
+    <string name="countdown_title">Sending alert in</string>
+    <string name="send_now">Send now</string>
+    <string name="cancel_with_pin">Cancel with PIN</string>
+    <string name="enter_pin">Enter your PIN to cancel</string>
+    <string name="wrong_pin">That PIN is wrong. Try again.</string>
+
+    <string name="sent_title">Your alert is out</string>
+    <string name="phones_notified">%1$d phones notified</string>
+    <string name="on_the_way">%1$d on the way</string>
+    <string name="call_112">Call 112</string>
+    <string name="im_safe">I\'m safe, end alert</string>
+
+    <string name="helper_title">A woman nearby needs help</string>
+    <string name="distance_away">%1$d m away, %2$s of you</string>
+    <string name="distance_unknown">Distance unknown. Turn on location.</string>
+    <string name="im_coming">I\'m coming</string>
+    <string name="cant_now">I can\'t right now</string>
+    <string name="coming_thanks">Thank you. She can see you are on the way.</string>
+
+    <string name="lightwave_title">A woman near you needs help</string>
+    <string name="ill_help">I\'ll help</string>
+    <string name="stop_alarm">Stop the alarm</string>
+
+    <string name="error_location">Can\'t find your location. Turn on location and try again.</string>
+    <string name="error_generic">Something went wrong. Try again.</string>
+    <string name="alert_over">This alert has ended.</string>
+
+    <string name="notif_channel">Messages</string>
+    <string name="notif_title">b.lumen</string>
+    <string name="notif_body">You have a new message</string>
+
+    <string-array name="compass">
+        <item>north</item>
+        <item>northeast</item>
+        <item>east</item>
+        <item>southeast</item>
+        <item>south</item>
+        <item>southwest</item>
+        <item>west</item>
+        <item>northwest</item>
+    </string-array>
+</resources>

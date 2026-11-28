@@ -13,5 +13,9 @@ The app also has mentor sessions, Walk me home, a fake call and circles.
 - `design/` app screens and logo
 - `CLAUDE.md` project context for Claude Code
 
+## Run it
+1. Backend: `cd backend && sh setup.sh` (needs Docker), then `docker compose up`. API at http://localhost:8000/api
+2. App: open `app/` in Android Studio, see `app/README.md`.
+
 ## Status
-Early setup. Palette and logo are still being chosen.
+Backend API and Android screens written, not yet built or tested on devices. Palette: violet and gold. Logo still to redraw.
