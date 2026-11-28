@@ -1,4 +1,4 @@
-# b.lumen: project context for Claude Code
+# b.lumen: project context
 
 ## What we are building
 b.lumen ("be enlightened") is a women's safety and mentorship app for Prishtina, Kosovo. It is a hackathon entry for SheSafe Online (late Nov 2026). Team: Alma Kamberi (product) and Elsa Halili (developer).

@@ -11,7 +11,7 @@ The app also has mentor sessions, Walk me home, a fake call and circles.
 - `backend/` Laravel API, PostgreSQL, Filament admin, Firebase push (Docker)
 - `app/` Android app
 - `design/` app screens and logo
-- `CLAUDE.md` project context for Claude Code
+- `docs/PROJECT_CONTEXT.md` project context and decisions
 
 ## Run it
 1. Backend: `cd backend && sh setup.sh` (needs Docker), then `docker compose up`. API at http://localhost:8000/api
