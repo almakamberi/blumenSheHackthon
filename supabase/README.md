@@ -2,10 +2,12 @@
 
 Supabase gives us the database, login, and the API. Nothing to host yourself.
 
-## Set up (about 15 minutes)
-1. Create a project at supabase.com.
+## Set up
+The project `blumen` (ref `cncjftnwyepfjjfhiytj`, Frankfurt) is already created, with the schema applied, the function `send-alert` deployed, and the URL and anon key filled in. Steps 1 to 3 are done; do step 2 below and step 4.
+
+1. (Done) Create a project at supabase.com.
 2. Authentication > Providers > Email: turn **off** "Confirm email" (so sign-up gives a session straight away during the demo).
-3. SQL editor: paste and run `migrations/20261128000001_schema.sql`.
+3. (Done) Schema applied from `migrations/20261128000001_schema.sql`. A follow-up migration `20261128000002_restrict_function_access.sql` limits the functions to signed-in users.
 4. Make yourself admin (after you have registered once in the app or created a user in Authentication > Users):
    ```sql
    update public.profiles set is_admin = true
